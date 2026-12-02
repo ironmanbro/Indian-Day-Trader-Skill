@@ -3,8 +3,8 @@ name: trader-news
 description: >-
   News Monitor for NSE. Tracks Yahoo Finance headlines for each stock you watch and how far each stock is
   from yesterday's close, in IST, showing only what is new since the last check and tagging each item
-  (earnings, deal, analyst, halt, regulatory, macro). Does NOT read NSE/BSE announcements (both block
-  automated access): for results dates and board meetings open nseindia.com > Corporate Filings.
+  (earnings, deal, analyst, halt, regulatory, macro). A second tool, events.py, lists upcoming results dates,
+  board meetings and ex-dates from NSE (plain polite requests, or the CSVs you download).
   Use when the user says "any news on RELIANCE", "why is this moving", "morning briefing".
 ---
 
