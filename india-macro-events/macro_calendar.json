@@ -1,0 +1,14 @@
+{
+  "as_of": "2026-12-02",
+  "note": "Dates read from official pages on as_of by a fetch agent (not re-verified a second way). Re-check before relying on one. MOSPI (CPI, GDP, IIP) release dates are NOT here: mospi.gov.in returned no links to a plain fetch. Add them from the Release Calendar page.",
+  "facts": [
+    {"name": "RBI policy repo rate", "value": "5.50%", "as_of": "2026-12-02", "detail": "Last change: +25 bps on 2026-10-07 (MPC unanimous). SDF 5.25%, MSF and Bank Rate 5.75%. The previous rate is inferred as 5.25%, not stated on the page.", "source": "https://www.rbi.org.in/ and https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=63742"}
+  ],
+  "events": [
+    {"start": "2026-12-02", "end": "2026-12-04", "kind": "RBI MPC", "name": "RBI MPC meeting (decision expected on the last day)", "decision_day_inferred": true, "verified": true, "source": "https://www.rbi.org.in/scripts/Annualpolicy.aspx"},
+    {"start": "2027-02-03", "end": "2027-02-05", "kind": "RBI MPC", "name": "RBI MPC meeting (decision expected on the last day)", "decision_day_inferred": true, "verified": true, "source": "https://www.rbi.org.in/scripts/Annualpolicy.aspx"},
+    {"start": "2026-12-08", "end": "2026-12-09", "kind": "US FOMC", "name": "FOMC meeting, with projections (decision on day 2)", "verified": true, "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"},
+    {"start": "2027-01-26", "end": "2027-01-27", "kind": "US FOMC", "name": "FOMC meeting", "verified": false, "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "note": "2027 dates came from a summary of the page, not its verbatim text"},
+    {"start": "2027-03-16", "end": "2027-03-17", "kind": "US FOMC", "name": "FOMC meeting", "verified": false, "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "note": "2027 dates came from a summary of the page, not its verbatim text"}
+  ]
+}

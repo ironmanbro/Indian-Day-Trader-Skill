@@ -33,6 +33,7 @@ risk = load("trader-risk", "check")
 size = load("trader-budget", "size")
 ticket = load("trader-broker", "ticket")
 events = load("trader-news", "events")
+macro = load("india-macro-events", "macro_calendar")
 tm = load("trader-timemachine", "timemachine")
 
 
@@ -404,6 +405,44 @@ class UpcomingEvents(unittest.TestCase):
         self.assertIn("nse-day-trader", h["user-agent"])
         self.assertNotIn("cookie", h)
         self.assertNotIn("referer", h)
+
+
+class MacroCalendar(unittest.TestCase):
+    DOC = macro.load()
+
+    def test_mpc_meeting_in_progress_on_dec_3(self):
+        items = macro.upcoming(self.DOC, datetime.date(2026, 12, 3), 30)
+        mpc = [e for e in items if e["kind"] == "RBI MPC"][0]
+        self.assertTrue(mpc["in_progress"])
+        self.assertEqual((mpc["start"], mpc["end"]), ("2026-12-02", "2026-12-04"))
+
+    def test_past_events_drop_out_and_window_is_respected(self):
+        self.assertEqual([e for e in macro.upcoming(self.DOC, datetime.date(2026, 12, 5), 2) if e["kind"] == "RBI MPC"], [])
+        far = [e["start"] for e in macro.upcoming(self.DOC, datetime.date(2026, 12, 5), 60)]
+        self.assertIn("2026-12-08", far)
+
+    def test_unverified_and_inferred_dates_are_flagged(self):
+        text = macro.render(self.DOC, macro.upcoming(self.DOC, datetime.date(2026, 12, 2), 120), datetime.date(2026, 12, 2), 120)
+        self.assertIn("UNVERIFIED", text)                     # the 2027 FOMC dates
+        self.assertIn("decision day inferred", text)          # RBI decision days
+        self.assertIn("MOSPI", text)                          # says what is missing
+
+    def test_stale_file_is_called_out(self):
+        self.assertTrue(any("STALE" in n for n in macro.notes(self.DOC, datetime.date(2027, 3, 1))))
+        self.assertFalse(any("STALE" in n for n in macro.notes(self.DOC, datetime.date(2026, 12, 20))))
+
+    def test_every_event_has_a_source_and_a_verified_flag(self):
+        for e in self.DOC["events"]:
+            self.assertTrue(e["source"].startswith("https://"), e)
+            self.assertIn("verified", e)
+
+    def test_skill_file_matches_its_folder_and_commands_exist(self):
+        text = open(os.path.join(ROOT, "india-macro-events", "SKILL.md"), encoding="utf-8").read()
+        self.assertTrue(text.startswith("---" + chr(10) + "name: india-macro-events" + chr(10)))
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "trader-news", "events.py")))
+        code, out = run("india-macro-events/macro_calendar.py", "--today", "2026-12-02", "--days", "10")
+        self.assertEqual(code, 0)
+        self.assertIn("RBI MPC", out)
 
 
 class KiteImport(unittest.TestCase):
