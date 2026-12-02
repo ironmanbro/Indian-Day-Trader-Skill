@@ -3,8 +3,8 @@
 
 Default mode: sizes ONE day trade from trader/plan.json (written by
 trader-exit) to your budget and your max loss per trade, then writes one
-bracket order (entry, stop-loss, take-profit) to trader/orders.json in the
-shape of Alpaca's place_stock_order. It never places anything: trader-risk
+proposed order (entry, stop-loss, target) to trader/orders.json. Kite has no
+bracket orders: trader-broker turns it into an entry ticket plus a stop ticket. It never places anything: trader-risk
 checks the order and trader-broker asks you yes or no.
 
     python3 size.py                                  # trader/plan.json + trader/config.json
@@ -338,6 +338,8 @@ def size_trade(plan, cfg, budget=None, limit=None, price=None, cash=None, today=
     if not isinstance(plan, dict):
         raise SizeError("the plan is not a JSON object")
     sym = str(plan.get("symbol") or "").strip().upper()
+    if sym.endswith((".NS", ".BO")):
+        sym = sym[:-3]      # Kite wants RELIANCE, not RELIANCE.NS
     if not sym:
         raise SizeError("the plan has no symbol (run trader-exit)")
     side = str(plan.get("side") or "buy").strip().lower()
@@ -404,14 +406,15 @@ def size_trade(plan, cfg, budget=None, limit=None, price=None, cash=None, today=
     limits.append({"name": "cash", "usd": available, "per": ref, "shares": shares_for(available, ref),
                    "how": "%s = %s / %s" % (cash_note, money(available), _price(ref))})
 
-    qty = max(0, min(l["shares"] for l in limits))
     charges = c.get("charges") or {}
     if max_loss:
         # the max loss is what you lose at the stop AFTER brokerage, STT and the rest
-        while qty > 0 and qty * risk + india_costs(ref, stop, qty, charges)["total"] > max_loss + 0.005:
-            qty -= 1
-        limits[0]["shares"] = min(limits[0]["shares"], qty)
+        ml = limits[0]["shares"]
+        while ml > 0 and ml * risk + india_costs(ref, stop, ml, charges)["total"] > max_loss + 0.005:
+            ml -= 1
+        limits[0]["shares"] = ml
         limits[0]["how"] += ", less charges at the stop"
+    qty = max(0, min(l["shares"] for l in limits))
     bound = [l["name"] for l in limits if l["shares"] == qty]
     for l in limits:
         l["binds"] = l["name"] == bound[0]
@@ -454,7 +457,7 @@ def size_trade(plan, cfg, budget=None, limit=None, price=None, cash=None, today=
 
 
 def bracket_order(s):
-    """The one proposed order, Alpaca place_stock_order fields (strings) plus why and plan."""
+    """The one proposed order (internal record; trader-broker builds the Kite arguments) plus why and plan."""
     if s["refusal"] or s["qty"] <= 0:
         return None
     o = {"symbol": s["symbol"], "side": "buy", "qty": str(int(s["qty"])), "type": s["order_type"],
@@ -462,7 +465,7 @@ def bracket_order(s):
     if s["order_type"] == "limit":
         o["limit_price"] = _price(s["entry"])
     setup = SETUP_WORDS.get(s["setup"], s["setup"] or "day trade")
-    why = ("%s on %s: %d shares, bound by your %s (%d x %s = %s at the stop)"
+    why = ("%s on %s: %d shares, bound by your %s (%d x %s + charges = %s at the stop)"
            % (setup, s["symbol"], s["qty"], {"max loss": "%s max loss per trade" % money(s["max_loss_per_trade_inr"] or 0),
                                              "position cap": "position cap", "max order": "max order",
                                              "cash": "cash after the buffer"}[s["bound_by"]],
@@ -504,14 +507,16 @@ def plan_report(s, order, notes=()):
         lines.append("No order: " + s["refusal"])
         lines.append("Education and tooling, not financial advice.")
         return "\n".join(lines)
-    lines.append("Size: %d shares of %s = %s at %s. Max loss at the stop: %d x %s = %s."
+    lines.append("Size: %d shares of %s = %s at %s. Max loss at the stop: %d x %s + %s charges = %s."
                  % (s["qty"], s["symbol"], money(s["cost"]), _price(s["entry"]), s["qty"],
-                    _price(s["risk_per_share"]), money(s["max_loss"])))
+                    _price(s["risk_per_share"]), money(s["charges_at_stop"]), money(s["max_loss"])))
+    lines.append("At the target: %s after %s charges (reward:risk %s after charges)."
+                 % (money(s["max_gain"]), money(s["charges_at_target"]), s["net_reward_risk"]))
     lines.append("A stop is an order, not a promise: in a fast market it can fill below %s." % _price(s["stop"]))
     lines.append("")
-    lines.append("Proposed bracket order (place_stock_order arguments, nothing has been placed):")
+    lines.append("Proposed order (nothing has been placed; the stop is a second ticket after the entry fills):")
     how = "limit %s" % order["limit_price"] if order["type"] == "limit" else "market"
-    lines.append("  buy %s %s, %s, day, take-profit %s, stop-loss %s"
+    lines.append("  buy %s %s, %s, day; target %s (a price alert), stop-loss %s"
                  % (order["qty"], order["symbol"], how, order["take_profit_limit_price"],
                     order["stop_loss_stop_price"]))
     if s["flat_by"]:
@@ -720,7 +725,7 @@ def size(rows, cfg, budget=None, prices=None, whole=None, cents=False, top=None)
 
 
 def orders_from(result, source=""):
-    """Weights mode: proposed buy orders, one per position, in place_stock_order shape."""
+    """Weights mode: proposed buy orders, one per position, as order records."""
     out = []
     for p in result["positions"]:
         if p["dollars"] <= 0:
@@ -773,7 +778,7 @@ def report(result, orders, source=""):
     for d in r["dropped"]:
         lines.append("Dropped %s: %s" % (d["ticker"], d["reason"]))
     lines.append("")
-    lines.append("Proposed orders (place_stock_order arguments, nothing has been placed):")
+    lines.append("Proposed orders (nothing has been placed):")
     for o in orders:
         amount = ("notional \"%s\"" % o["notional"]) if "notional" in o else ("qty \"%s\"" % o["qty"])
         lines.append("  %s %s %s, %s, %s" % (o["side"], o["symbol"], amount, o["type"], o["time_in_force"]))
@@ -852,7 +857,7 @@ def run_plan(a, cfg):
     else:
         print(plan_report(s, order, notes))
         if order and a.write:
-            print("Wrote 1 proposed bracket order to %s" % a.write)
+            print("Wrote 1 proposed order to %s" % a.write)
     return 0 if order else 1
 
 

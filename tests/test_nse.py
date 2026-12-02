@@ -293,6 +293,33 @@ class ScannerOnRealBars(unittest.TestCase):
         self.assertNotEqual(code, 0)
 
 
+class RealWorldSymbolsAndDefaults(unittest.TestCase):
+    def test_risk_accepts_nse_symbols(self):
+        for sym in ("RELIANCE", "M&M", "BAJAJ-AUTO", "M&M.NS", "20MICRONS", "HDFCBANK"):
+            self.assertTrue(risk.TICKER.match(sym), sym)
+        for sym in ("", "reliance lower", "A/B", "TOOLONGTOOLONGTOOLONGTOOLONG"):
+            self.assertFalse(risk.TICKER.match(sym), sym)
+
+    def test_risk_and_budget_defaults_agree(self):
+        for key in ("max_order_inr", "min_order_inr", "max_loss_per_trade_inr", "max_daily_loss_inr",
+                    "no_entries_before", "no_entries_after", "flat_by", "max_position_pct", "cash_buffer_pct"):
+            self.assertEqual(risk.DEFAULTS[key], size.DEFAULTS[key], key)
+
+    def test_order_symbol_has_no_ns_suffix_for_kite(self):
+        s = size.size_trade(dict(PLAN, symbol="M&M.NS"), {"budget": 50000, "max_loss_per_trade_inr": 500})
+        self.assertEqual(s["symbol"], "M&M")
+
+    def test_binding_limit_is_named_correctly(self):
+        # Rs 10,000 budget, Rs 200 max loss, M&M at 3391.60: the cap and the cash bind, NOT the max loss
+        plan = {"symbol": "M&M.NS", "side": "buy", "entry": 3391.6, "stop": 3371.05, "target": 3432.7, "date": "2026-12-02"}
+        s = size.size_trade(plan, {"budget": 10000, "max_loss_per_trade_inr": 200})
+        self.assertEqual(s["qty"], 2)
+        self.assertNotEqual(s["bound_by"], "max loss")
+        ml = [l for l in s["limits"] if l["name"] == "max loss"][0]
+        self.assertGreater(ml["shares"], 2)
+        self.assertEqual(s["charges_at_stop"], size.india_costs(3391.6, 3371.05, 2)["total"])
+
+
 class KiteImport(unittest.TestCase):
     KITE = os.path.join(NSE, "kite-RELIANCE-5m-0915-1015.json")
 

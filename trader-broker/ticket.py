@@ -161,7 +161,7 @@ def tool_input(order):
     "why" and "plan" are ours and are never sent. Numbers are numbers, as Kite's schema wants."""
     typ = str(order.get("type", "market")).lower()
     out = {"mode": "place", "variety": "regular", "exchange": "NSE",
-           "tradingsymbol": str(order.get("symbol", "")).upper(),
+           "tradingsymbol": str(order.get("symbol", "")).upper().replace(".NS", "").replace(".BO", ""),
            "transaction_type": str(order.get("side", "")).upper(),
            "order_type": {"market": "MARKET", "limit": "LIMIT", "stop": "SL-M"}.get(typ, typ.upper()),
            "product": "MIS", "quantity": int(float(order.get("qty"))), "validity": "DAY"}
@@ -180,7 +180,7 @@ def stop_ticket(order):
     if not stop or str(order.get("side", "")).lower() != "buy":
         return None
     return {"mode": "place", "variety": "regular", "exchange": "NSE",
-            "tradingsymbol": str(order.get("symbol", "")).upper(), "transaction_type": "SELL",
+            "tradingsymbol": str(order.get("symbol", "")).upper().replace(".NS", "").replace(".BO", ""), "transaction_type": "SELL",
             "order_type": "SL-M", "product": "MIS", "quantity": int(float(order.get("qty"))),
             "trigger_price": stop, "validity": "DAY"}
 
