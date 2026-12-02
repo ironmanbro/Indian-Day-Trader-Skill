@@ -1,0 +1,22 @@
+{
+  "name": "indian-day-trader-skill",
+  "description": "9 Claude skills for NSE intraday (MIS) cash-equity trading: scan, time entries and exits, size after Indian charges, replay outcomes. Ticket-only for Zerodha Kite. Based on Jake Schincariol's MIT-licensed day-trader-skill.",
+  "version": "0.1.0-wip",
+  "author": {
+    "name": "ironmanbro",
+    "url": "https://github.com/ironmanbro"
+  },
+  "homepage": "https://github.com/ironmanbro/Indian-Day-Trader-Skill",
+  "repository": "https://github.com/ironmanbro/Indian-Day-Trader-Skill",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "claude-skills",
+    "day-trading",
+    "stock-market",
+    "backtesting",
+    "opening-range-breakout",
+    "nse"
+  ],
+  "skills": "./"
+}

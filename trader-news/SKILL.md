@@ -1,0 +1,33 @@
+---
+name: trader-news
+description: >-
+  News Monitor for NSE. Tracks Yahoo Finance headlines for each stock you watch and how far each stock is
+  from yesterday's close, in IST, showing only what is new since the last check and tagging each item
+  (earnings, deal, analyst, halt, regulatory, macro). Does NOT read NSE/BSE announcements (both block
+  automated access): for results dates and board meetings open nseindia.com > Corporate Filings.
+  Use when the user says "any news on RELIANCE", "why is this moving", "morning briefing".
+---
+
+# News Monitor (NSE)
+
+```bash
+python3 trader-news/news.py --tickers RELIANCE TCS --hours 12      # space-separated
+python3 trader-news/news.py                                         # watchlist + plan + portfolio
+python3 trader-news/news.py --tickers RELIANCE --dry-run --json
+```
+
+Headlines are leads, not facts: open the story before acting. Yahoo's India feed also returns US stories for
+short symbols, so check the headline is about the right company. The output ends with a note that exchange
+announcements are not fetched; do the manual check for any name you plan to trade (results day, board meeting,
+bulk deals, ASM/GSM surveillance list, circuit limits).
+
+## NSE rules this pack assumes (checked against nseindia.com / zerodha.com, 2026-12-02)
+
+- Cash equities, intraday **MIS** only, series EQ. Long side. Times are IST (UTC+05:30, no daylight saving).
+- Session 09:15 to 15:30. Opening range 09:15 to 09:30. New entries 09:30 to 14:30. Flat by 15:15:
+  Zerodha squares MIS positions off itself around 15:20 and charges for it.
+- Prices move in 5-paise ticks. Whole shares only. Amounts are in rupees (₹).
+- Holidays: the official 2026 NSE list is built in. 2027 is not published yet (NSE issues it in December),
+  so a 2027 date prints a warning. Muhurat trading (Sun 8 Nov 2026) is a special session: not covered.
+- Data: Yahoo Finance `.NS` charts. Free, unofficial, can lag. Yahoo's NSE history has no 15:20 and 15:25 bars.
+- Not financial advice. Most intraday traders lose money. Nothing here places an order.
