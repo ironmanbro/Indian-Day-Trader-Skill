@@ -510,9 +510,7 @@ def main(argv=None):
     errors = []
     ua = ""
     sec = False   # SEC EDGAR is the US filings source and has no Indian companies
-    errors.append("Exchange announcements (results dates, board meetings, bulk deals) are not fetched: "
-                  "NSE and BSE block automated access. Check nseindia.com > Corporate Filings > Announcements "
-                  "for each name, or use the NSE MCP.")
+    errors.append("Headlines only. For results dates, board meetings and ex-dates run: python3 trader-news/events.py fetch --symbols ...")
     fetcher = Fetcher(ua, offline=args.offline)
     forms = [f.strip().upper() for f in args.forms.split(",") if f.strip()]
     items = collect(fetcher, watch, state, sec=sec, forms=forms, errors=errors)

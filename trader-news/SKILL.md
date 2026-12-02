@@ -17,9 +17,19 @@ python3 trader-news/news.py --tickers RELIANCE --dry-run --json
 ```
 
 Headlines are leads, not facts: open the story before acting. Yahoo's India feed also returns US stories for
-short symbols, so check the headline is about the right company. The output ends with a note that exchange
-announcements are not fetched; do the manual check for any name you plan to trade (results day, board meeting,
-bulk deals, ASM/GSM surveillance list, circuit limits).
+short symbols, so check the headline is about the right company. For any name you plan to trade also check results
+dates and ex-dates with events.py, and bulk deals, the ASM/GSM surveillance list and circuit limits on nseindia.com.
+
+## Upcoming events (results dates, board meetings, ex-dates)
+
+```bash
+python3 trader-news/events.py fetch --symbols RELIANCE TCS --days 30     # plain requests to NSE; stops if refused
+python3 trader-news/events.py csv trader/events/*.csv --days 14          # NSE "Download (.csv)" files you saved
+```
+
+`fetch` says who it is, makes one request per endpoint, takes no cookies, pretends to be nothing, and never retries or
+works around a refusal. If NSE refuses, use the CSV route. Keep it occasional (a morning check), not a polling loop.
+The feed shows roughly the next week of meetings: confirm a date on nseindia.com before you act on it.
 
 ## NSE rules this pack assumes (checked against nseindia.com / zerodha.com, 2026-12-02)
 

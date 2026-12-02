@@ -32,6 +32,7 @@ alerts = load("trader-alerts", "alerts")
 risk = load("trader-risk", "check")
 size = load("trader-budget", "size")
 ticket = load("trader-broker", "ticket")
+events = load("trader-news", "events")
 tm = load("trader-timemachine", "timemachine")
 
 
@@ -318,6 +319,91 @@ class RealWorldSymbolsAndDefaults(unittest.TestCase):
         ml = [l for l in s["limits"] if l["name"] == "max loss"][0]
         self.assertGreater(ml["shares"], 2)
         self.assertEqual(s["charges_at_stop"], size.india_costs(3391.6, 3371.05, 2)["total"])
+
+
+class UpcomingEvents(unittest.TestCase):
+    """events-*.json are NSE's real answers saved on 2026-12-02. The CSV below is a SYNTHETIC sample in NSE's
+    column style, to test the reader; check it against a real download before trusting a new export."""
+    TODAY = datetime.date(2026, 12, 2)
+    CSV = ("SYMBOL,COMPANY NAME,PURPOSE,BOARD MEETING DATE" + chr(10) +
+           "RELIANCE,Reliance Industries Limited,Financial Results,15-Dec-2026" + chr(10) +
+           "TCS,Tata Consultancy Services Limited,Dividend,03-12-2026" + chr(10) +
+           "INFY,Infosys Limited,Financial Results,2026-11-01" + chr(10))
+
+    def api(self, name):
+        rows = json.load(open(os.path.join(NSE, "events-%s.json" % name), encoding="utf-8"))
+        return events.from_api(name, rows)
+
+    def test_real_api_rows_become_events(self):
+        ev = self.api("board_meetings_and_results") + self.api("corporate_actions")
+        self.assertGreater(len(ev), 20)
+        jk = [e for e in ev if e["symbol"] == "JKSHAH"][0]
+        self.assertEqual((jk["date"], jk["kind"]), (datetime.date(2026, 12, 3), "results"))
+        split = [e for e in ev if e["symbol"] == "SPAL"][0]
+        self.assertEqual((split["date"], split["kind"]), (datetime.date(2026, 12, 10), "corporate action"))
+
+    def test_filters_by_symbol_and_window(self):
+        ev = self.api("board_meetings_and_results") + self.api("corporate_actions")
+        only = events.upcoming(ev, ["idfcfirstb", "IREDA.NS"], 14, self.TODAY)
+        self.assertEqual({e["symbol"] for e in only}, {"IDFCFIRSTB", "IREDA"})
+        self.assertEqual(events.upcoming(ev, [], 0, self.TODAY)[0]["date"], self.TODAY) if any(e["date"] == self.TODAY for e in ev) else None
+        self.assertTrue(all(self.TODAY <= e["date"] <= self.TODAY + datetime.timedelta(days=3)
+                            for e in events.upcoming(ev, [], 3, self.TODAY)))
+
+    def test_csv_reader_finds_columns_by_name_and_skips_past_dates(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "event-calendar.csv")
+            open(path, "w", encoding="utf-8").write(self.CSV)
+            ev = events.read_csv(path)
+            self.assertEqual(len(ev), 3)
+            up = events.upcoming(ev, [], 30, self.TODAY)
+            self.assertEqual([e["symbol"] for e in up], ["TCS", "RELIANCE"])     # INFY is in the past
+            self.assertEqual(up[1]["kind"], "results")
+
+    def test_csv_without_symbol_column_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "bad.csv")
+            open(path, "w", encoding="utf-8").write("A,B" + chr(10) + "1,2" + chr(10))
+            with self.assertRaises(events.EventsError):
+                events.read_csv(path)
+
+    def test_fetch_stops_on_a_refusal_and_never_retries(self):
+        import io
+        import unittest.mock as mock
+        import urllib.error
+        calls = []
+
+        def refuse(req, timeout=0):
+            calls.append(req.full_url)
+            raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, io.BytesIO(b""))
+
+        args = events.argparse.Namespace(symbols=[], days=7, json=False)
+        with mock.patch.object(events.urllib.request, "urlopen", refuse), mock.patch("sys.stderr", io.StringIO()) as err:
+            self.assertEqual(events.cmd_fetch(args), 2)
+        self.assertEqual(len(calls), 1)                      # one request, no retry, no second endpoint
+        self.assertIn("does not work around a refusal", err.getvalue())
+
+    def test_requests_say_who_they_are_and_carry_no_cookies(self):
+        import unittest.mock as mock
+        seen = []
+
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b"[]"
+
+        def spy(req, timeout=0):
+            seen.append(dict(req.header_items()))
+            return Resp()
+
+        with mock.patch.object(events.urllib.request, "urlopen", spy):
+            events.get_json(events.ENDPOINTS["corporate_actions"])
+        h = {k.lower(): v for k, v in seen[0].items()}
+        self.assertIn("nse-day-trader", h["user-agent"])
+        self.assertNotIn("cookie", h)
+        self.assertNotIn("referer", h)
 
 
 class KiteImport(unittest.TestCase):
